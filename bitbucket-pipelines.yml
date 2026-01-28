@@ -1,0 +1,29 @@
+image: amazon/aws-cli:2.15.0
+
+pipelines:
+  branches:
+    deploy:
+      - step:
+          name: Build & Push Image to ECR
+          services:
+            - docker
+          script:
+            - aws --version
+
+            - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+
+            - docker build -t $ECR_REPO_NAME .
+
+            - docker tag $ECR_REPO_NAME:latest $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPO_NAME:latest
+
+            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPO_NAME:latest
+
+      - step:
+          name: Update Lambda
+          script:
+            - aws lambda update-function-code --function-name $LAMBDA_FUNCTION_NAME --image-uri $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPO_NAME:latest
+
+definitions:
+  services:
+    docker:
+      memory: 3072
